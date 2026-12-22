@@ -61,12 +61,13 @@ fun Home(data: Data, today: LocalDate) {
 }
 
 @Composable
-fun Movements(data: Data, today: LocalDate, onEdit: (Movement) -> Unit) {
+fun Movements(data: Data, today: LocalDate, onReview: () -> Unit, onEdit: (Movement) -> Unit) {
     var selected by remember { mutableStateOf<YearMonth?>(null) }
     val cycle = selected ?: currentCycle(data, today)
     val list = data.movements.filter { data.cycleFor(it) == cycle }.sortedByDescending { it.date }
     Column {
         CycleSelector(cycle, data.config.payDay) { selected = it }
+        OutlinedButton(onReview, Modifier.fillMaxWidth()) { Text("Revisar con Trade Republic") }
         if (list.isEmpty()) Text("Sin movimientos en este ciclo", Modifier.padding(16.dp))
         LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
             items(list, key = { it.id }) { m ->

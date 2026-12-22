@@ -19,14 +19,14 @@ private const val DAY = 86_400_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, onClose: () -> Unit) {
+fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, draft: Movement? = null, onClose: () -> Unit) {
     val data = vm.data
     var kind by rememberSaveable { mutableStateOf(old?.kind ?: Kind.EXPENSE) }
-    var amount by rememberSaveable { mutableStateOf(old?.amount?.editable() ?: "") }
-    var day by rememberSaveable { mutableStateOf((old?.date ?: today).toEpochDay()) }
+    var amount by rememberSaveable { mutableStateOf((old ?: draft)?.amount?.editable() ?: "") }
+    var day by rememberSaveable { mutableStateOf((old?.date ?: draft?.date ?: today).toEpochDay()) }
     var category by rememberSaveable { mutableStateOf(old?.category ?: "") }
-    var method by rememberSaveable { mutableStateOf(old?.method ?: METHODS[0]) }
-    var note by rememberSaveable { mutableStateOf(old?.note ?: "") }
+    var method by rememberSaveable { mutableStateOf(old?.method ?: draft?.method ?: METHODS[0]) }
+    var note by rememberSaveable { mutableStateOf(old?.note ?: draft?.note ?: "") }
     var project by rememberSaveable { mutableStateOf(old?.project ?: "") }
     var chosen by rememberSaveable { mutableStateOf(old?.cycle?.toString() ?: "") }
     var picking by remember { mutableStateOf(false) }
@@ -55,7 +55,9 @@ fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, onClose: (
             Picker(if (kind == Kind.INCOME) "Tipo de ingreso" else "Categoría", category, categories) {
                 category = it
                 // Solo en movimientos nuevos: al editar se respeta el método guardado.
-                if (old == null && kind == Kind.EXPENSE) method = defaultMethod(it)
+                if (old == null && kind == Kind.EXPENSE) {
+                    method = if (it == GIFTS) CUSHION else draft?.method ?: defaultMethod(it)
+                }
             }
             Picker("Método", method, if (kind == Kind.INCOME) METHODS - CUSHION else METHODS) { method = it }
             if (kind == Kind.EXPENSE && data.projects.isNotEmpty()) {

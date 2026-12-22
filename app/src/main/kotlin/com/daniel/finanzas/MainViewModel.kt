@@ -16,6 +16,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var broken by mutableStateOf(store.broken)
         private set
 
+    /** El CSV solo vive en memoria: no se guarda (lleva IBAN y comercios). */
+    var bank by mutableStateOf<BankFile?>(null)
+        private set
+
+    fun loadBank(uri: Uri) {
+        try {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            bank = parseTradeRepublic(checkNotNull(input).use { it.readBytes().decodeToString() })
+        } catch (e: Exception) {
+            toast(e.message ?: "No se pudo leer el CSV")
+        }
+    }
+
     private fun toast(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_LONG).show()
 
     private fun update(new: Data) {

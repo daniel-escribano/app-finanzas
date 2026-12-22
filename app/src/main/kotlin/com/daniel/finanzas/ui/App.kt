@@ -52,14 +52,20 @@ fun App(vm: MainViewModel = viewModel()) {
         var settings by rememberSaveable { mutableStateOf(false) }
         var editing by remember { mutableStateOf<Movement?>(null) }
         var adding by remember { mutableStateOf(false) }
+        var draft by remember { mutableStateOf<Movement?>(null) }
+        var reviewing by rememberSaveable { mutableStateOf(false) }
         val today = rememberToday()
 
         if (vm.broken) {
             Broken(vm)
             return@MaterialTheme
         }
-        if (adding || editing != null) {
-            MovementForm(vm, editing, today) { adding = false; editing = null }
+        if (adding || editing != null || draft != null) {
+            MovementForm(vm, editing, today, draft) { adding = false; editing = null; draft = null }
+            return@MaterialTheme
+        }
+        if (reviewing) {
+            ReviewScreen(vm, onClose = { reviewing = false }, onAdd = { draft = it }, onEdit = { editing = it })
             return@MaterialTheme
         }
         BackHandler(settings || tab != 0) { if (settings) settings = false else tab = 0 }
@@ -95,7 +101,7 @@ fun App(vm: MainViewModel = viewModel()) {
             Box(Modifier.padding(padding).padding(horizontal = 16.dp)) {
                 if (settings) Settings(vm) else when (tab) {
                     0 -> Home(vm.data, today)
-                    1 -> Movements(vm.data, today) { editing = it }
+                    1 -> Movements(vm.data, today, { reviewing = true }) { editing = it }
                     2 -> Breakdown(vm.data, today)
                     3 -> Annual(vm.data)
                     else -> Trips(vm, today)

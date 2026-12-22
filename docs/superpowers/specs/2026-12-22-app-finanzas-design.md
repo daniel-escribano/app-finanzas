@@ -16,6 +16,9 @@ No objetivos: sincronización, nube, conexión bancaria, iPhone.
 
 - Coche y Regalos son categorías fijas con seguimiento aparte (en Desglose). Regalos sale por defecto del ahorro (colchón); Coche, del mes.
 
+## Revisión con Trade Republic
+Desde Gastos se abre el CSV de "Exportar transacciones". Se comparan cargos de tarjeta, transferencias y domiciliaciones con los gastos (±3 días). Se marca: falta en la app, importe distinto, en la app pero no en el banco, devoluciones y líneas ilegibles. El CSV no se guarda.
+
 ## Pantallas
 Inicio, Movimientos, Desglose, Anual, Viajes, Ajustes (cifras, categorías, exportar/importar).
 
