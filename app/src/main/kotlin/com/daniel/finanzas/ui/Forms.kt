@@ -33,7 +33,7 @@ fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, onClose: (
     var deleting by remember { mutableStateOf(false) }
 
     val date = LocalDate.ofEpochDay(day)
-    val categories = if (kind == Kind.INCOME) INCOME_TYPES else data.config.categories.map { it.name }
+    val categories = if (kind == Kind.INCOME) INCOME_TYPES else data.expenseCategories()
     val cycle = if (chosen.isNotEmpty()) YearMonth.parse(chosen) else defaultCycle(date, category, data.config.payDay)
     val cents = parseCents(amount)
 
@@ -52,7 +52,11 @@ fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, onClose: (
             }
             Field("Importe (€)", amount, { amount = it }, number = true)
             OutlinedButton({ picking = true }, Modifier.fillMaxWidth()) { Text("Fecha: ${date.pretty()}") }
-            Picker(if (kind == Kind.INCOME) "Tipo de ingreso" else "Categoría", category, categories) { category = it }
+            Picker(if (kind == Kind.INCOME) "Tipo de ingreso" else "Categoría", category, categories) {
+                category = it
+                // Solo en movimientos nuevos: al editar se respeta el método guardado.
+                if (old == null && kind == Kind.EXPENSE) method = defaultMethod(it)
+            }
             Picker("Método", method, if (kind == Kind.INCOME) METHODS - CUSHION else METHODS) { method = it }
             if (kind == Kind.EXPENSE && data.projects.isNotEmpty()) {
                 Picker("Viaje / proyecto", project, listOf("") + data.projects.map { it.name }) { project = it }

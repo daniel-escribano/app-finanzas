@@ -9,6 +9,10 @@ data class Category(val name: String, val budget: Long)
 enum class Kind { EXPENSE, INCOME }
 
 const val SALARY = "Nómina"
+const val CAR = "Coche"
+const val GIFTS = "Regalos"
+/** Categorías fijas que se siguen aparte. */
+val TRACKED = listOf(CAR, GIFTS)
 const val CUSHION = "Colchón / Extraordinario"
 val INCOME_TYPES = listOf(SALARY, "Paga extra", "Devolución", "Regalo", "Otros ingresos")
 val METHODS = listOf("Tarjeta", "Efectivo", "Bizum", "Transferencia bancaria", CUSHION)

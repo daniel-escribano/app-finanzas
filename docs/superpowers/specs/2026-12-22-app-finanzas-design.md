@@ -14,6 +14,8 @@ No objetivos: sincronización, nube, conexión bancaria, iPhone.
 - "Colchón / Extraordinario" baja el saldo pero no consume el tope mensual.
 - Movimientos de ciclos anteriores al inicio se guardan pero no cuentan (el saldo inicial ya los incluye).
 
+- Coche y Regalos son categorías fijas con seguimiento aparte (en Desglose). Regalos sale por defecto del ahorro (colchón); Coche, del mes.
+
 ## Pantallas
 Inicio, Movimientos, Desglose, Anual, Viajes, Ajustes (cifras, categorías, exportar/importar).
 

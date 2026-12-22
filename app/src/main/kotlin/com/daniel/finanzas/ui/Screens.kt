@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import finanzas.core.*
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 private val palette = listOf(
     0xFF3F5F92, 0xFFE07A5F, 0xFF3D9970, 0xFFF2B134, 0xFF8E6C8A,
@@ -117,6 +118,29 @@ fun Breakdown(data: Data, today: LocalDate) {
             }
         }
         Line("Sin asignar", formatCents(data.config.unassigned), bold = true)
+        Tracked(data, cycle)
+    }
+}
+
+/** Coche y regalos: total del ciclo y del año del plan; al tocar, el detalle. */
+@Composable
+private fun Tracked(data: Data, cycle: YearMonth) {
+    var open by remember { mutableStateOf("") }
+    val year = (ChronoUnit.MONTHS.between(data.config.start, cycle).toInt() / 12).coerceAtLeast(0)
+    Text("Seguimiento aparte", style = MaterialTheme.typography.titleMedium)
+    TRACKED.forEach { name ->
+        val list = data.expensesInYear(name, year)
+        Card(Modifier.fillMaxWidth().clickable { open = if (open == name) "" else name }) {
+            Column(Modifier.padding(12.dp)) {
+                Line(name, if (open == name) "Ocultar" else "Ver", bold = true)
+                Line("Este ciclo", formatCents(list.filter { data.cycleFor(it) == cycle }.sumOf { it.amount }))
+                Line("Año del plan", formatCents(list.sumOf { it.amount }))
+                Line("De ello, del ahorro", formatCents(list.filter { it.method == CUSHION }.sumOf { it.amount }))
+                if (open == name) list.forEach {
+                    Line("${it.date.pretty()} ${it.note}", formatCents(it.amount))
+                }
+            }
+        }
     }
 }
 

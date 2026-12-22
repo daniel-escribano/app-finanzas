@@ -58,6 +58,25 @@ class FinanceTest {
         assertEquals(700, data.breakdown(dec).single { it.name == "Borrada" }.spent)
     }
 
+    @Test fun giftsComeFromSavingsNotTheMonth() {
+        val data = Data(movements = listOf(spend("2026-12-29", 3_000, defaultMethod(GIFTS), GIFTS)))
+        val o = data.overview(day("2026-12-31"))
+        assertEquals(50_000, o.margin)
+        assertEquals(1_590_000L + 540_000 - 3_000, o.balance)
+    }
+
+    @Test fun trackedExpensesPerPlanYear() {
+        val data = Data(movements = listOf(
+            spend("2026-12-29", 100, CUSHION, CAR),
+            spend("2027-12-27", 200, cat = CAR),
+            spend("2027-12-28", 400, cat = CAR),
+            spend("2026-12-20", 800, cat = CAR),
+        ))
+        assertEquals(300, data.expensesInYear(CAR, 0).sumOf { it.amount })
+        assertEquals(400, data.expensesInYear(CAR, 1).sumOf { it.amount })
+        assertEquals(1, Data().expenseCategories().count { it == CAR })
+    }
+
     @Test fun amounts() {
         assertEquals(546_956L, parseCents("5.469,56"))
         assertEquals(1_250L, parseCents("12,5"))

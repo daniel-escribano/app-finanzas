@@ -117,3 +117,18 @@ fun Data.projectTotals(): ProjectTotals {
         committed = open.sumOf { (it.budget - spentOn(it.name)).coerceAtLeast(0) },
     )
 }
+
+/** Las de Ajustes más las fijas, sin repetir. */
+fun Data.expenseCategories(): List<String> = (config.categories.map { it.name } + TRACKED).distinct()
+
+/** Gastos de una categoría en un año del plan, incluidos los del colchón. */
+fun Data.expensesInYear(category: String, year: Int): List<Movement> {
+    val from = config.start.plusMonths(12L * year)
+    val to = from.plusMonths(11)
+    return movements
+        .filter { it.kind == Kind.EXPENSE && it.category == category && cycleFor(it) in from..to }
+        .sortedByDescending { it.date }
+}
+
+/** Regalos salen del ahorro anual salvo que se elija otra cosa. */
+fun defaultMethod(category: String): String = if (category == GIFTS) CUSHION else METHODS[0]
