@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.Finanzas" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="azul">#3F5F92</color>
+</resources>

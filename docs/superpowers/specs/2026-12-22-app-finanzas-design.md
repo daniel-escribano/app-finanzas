@@ -1,0 +1,25 @@
+# App de finanzas: diseño
+
+Sustituye la hoja "Finanzas". Android nativo (Kotlin + Compose), datos solo en el móvil. APK generado por GitHub Actions.
+
+No objetivos: sincronización, nube, conexión bancaria, iPhone.
+
+## Reglas
+- Ciclo del 28 al 27; "2026/12" = 28 dic – 27 ene. Primer ciclo: 2026/12.
+- Ingreso 1.300, ahorro 800, tope de gasto = ingreso − ahorro = 500. Lo no repartido en categorías es "Sin asignar".
+- Saldo inicial 15.900. Ingreso previsto del primer ciclo: 5.400.
+- Las nóminas registradas sustituyen al ingreso previsto de su ciclo. Los demás ingresos se suman.
+- Una nómina fechada del día 20 al 27 cuenta por defecto en el ciclo siguiente (editable).
+- Ciclos empezados sin nómina registrada usan el ingreso previsto.
+- "Colchón / Extraordinario" baja el saldo pero no consume el tope mensual.
+- Movimientos de ciclos anteriores al inicio se guardan pero no cuentan (el saldo inicial ya los incluye).
+
+## Pantallas
+Inicio, Movimientos, Desglose, Anual, Viajes, Ajustes (cifras, categorías, exportar/importar).
+
+## Enfoques
+- Kotlin + Compose (elegido). Flutter solo compensa con iPhone. Web descartada: se pidió nativa.
+- Compilar en GitHub Actions (elegido) frente a compilar en el chat: más duradero.
+
+## Datos
+Un único JSON local (el mismo formato que la copia). Si está corrupto no se sobrescribe. La clave de firma vive en el repositorio privado.
