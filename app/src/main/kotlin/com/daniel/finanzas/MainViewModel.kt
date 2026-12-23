@@ -49,7 +49,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 parseStatement(text)
             }
             statementErrors = file.unreadable
-            proposals = data.proposeImport(file.rows, bank?.rows.orEmpty())
+            proposals = data.proposeImport(file.rows, bank?.rows.orEmpty(), file.holder)
         } catch (e: Exception) {
             toast(e.message ?: "No se pudo leer el fichero")
         }

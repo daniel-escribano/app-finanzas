@@ -35,6 +35,24 @@ class XlsxTest {
         assertEquals("COMPRA CONSUM", row.concept)
     }
 
+    @Test fun recurringTransferIsSalaryAndOwnTransfersAreSkipped() {
+        fun row(id: String, date: String, amount: Long, concept: String) =
+            StatementRow(id, LocalDate.parse(date), amount, concept)
+        val p = Data().proposeImport(
+            listOf(
+                row("a", "2026-10-29", 128_000, "trf. empresa sa"),
+                row("b", "2026-11-27", 128_000, "trf. empresa sa"),
+                row("c", "2026-11-28", -200_000, "trf.ana perez"),
+                row("d", "2026-11-28", -3_000, "tj-e.s. maritimo"),
+                row("e", "2026-11-29", -3_000, "tj-e s alcampo"),
+            ),
+            holder = "Ana Perez",
+        )
+        assertEquals(listOf(SALARY, SALARY), p.take(2).map { it.movement.category })
+        assertEquals(false, p[2].include)
+        assertEquals(listOf("Transporte", "Transporte"), p.drop(3).map { it.movement.category })
+    }
+
     @Test fun suggestsFromMerchantCodeAndSpotsOwnTransfers() {
         val day = LocalDate.of(2026, 12, 5)
         assertEquals("Ocio y Restauración", Data().guessCategory(BankRow(day, -3_000, "NEKOSAN", true, mcc = "5812")))

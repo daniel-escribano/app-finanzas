@@ -2,6 +2,7 @@ package finanzas.core
 
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 
@@ -13,7 +14,12 @@ const val STATEMENT_ID = "rv:"
 
 data class StatementRow(val id: String, val date: LocalDate, val amount: Long, val concept: String)
 
-data class Statement(val rows: List<StatementRow>, val unreadable: List<Int>)
+data class Statement(
+    val rows: List<StatementRow>,
+    val unreadable: List<Int>,
+    /** Titular de la cuenta, si el extracto lo indica. */
+    val holder: String = "",
+)
 
 internal fun plain(text: String) =
     Normalizer.normalize(text.lowercase().trim(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
@@ -91,18 +97,22 @@ fun statementFrom(records: List<List<String>>): Statement {
             val n = seen.merge(key, 1, Int::plus)
             rows.add(StatementRow("$STATEMENT_ID$key|$n", date, amount, concept))
         }
-        return Statement(rows, unreadable)
+        val holder = records.take(at).firstOrNull { plain(it.firstOrNull().orEmpty()) == "nombre" }?.getOrNull(1)
+        return Statement(rows, unreadable, holder.orEmpty().trim())
 }
 
 data class Proposal(val movement: Movement, val include: Boolean, val reason: String = "")
 
+// El orden importa: gasolineras antes que supermercados y "amazon prime" antes que "amazon".
 private val keywords = listOf(
     "Efectivo" to "cajero|reintegro",
+    GIFTS to "regalo",
     CAR to "norauto|recambio|oscaro|autodoc|taller|neumatic|midas",
-    "Transporte" to "repsol|cepsa|galp|gasolin|carburante|peaje|parking|renfe|metrovalencia",
-    "Supermercado / Alimentación" to "mercadona|consum|carrefour|lidl|aldi|alcampo|supermercado",
-    "Ocio y Restauración" to "restaurante|\\bbar\\b|cafeter|cine|burger|pizz",
-    "Suscripciones y Móvil" to "netflix|spotify|movistar|vodafone|orange|digi|amazon prime",
+    "Transporte" to "repsol|cepsa|galp|gasolin|carburante|\\beess\\b|\\be\\.? ?s\\.? |peaje|parking|renfe|fgv|metrovalencia|aeroporto",
+    "Suscripciones y Móvil" to "netflix|spotify|movistar|vodafone|orange|digi\\b|amazon prime|google|anthropic",
+    "Supermercado / Alimentación" to "mercadona|consum\\b|carref|lidl|aldi\\b|alcampo|supermercado",
+    "Ocio y Restauración" to "restauran|restuval|\\bbar\\b|cafeter|cantina|vending|cine\\b|burger|kentacky|kentucky|pizz|ramen|\\bwok\\b|gelater|pomodoro|bowling|cena|comida|tiqets|musei",
+    "Compras y Ropa" to "amazon|primor|druni|outfitters|media markt|pccomponentes|colchon",
     "Salud y Deporte" to "farmacia|gimnasio|decathlon|clinica",
 )
 
@@ -130,7 +140,20 @@ fun Data.guessCategory(concept: String): String {
 }
 
 /** Lo ya importado no aparece; lo dudoso sale desmarcado. */
-fun Data.proposeImport(rows: List<StatementRow>, incoming: List<BankRow> = emptyList()): List<Proposal> {
+fun Data.proposeImport(
+    rows: List<StatementRow>,
+    incoming: List<BankRow> = emptyList(),
+    holder: String = "",
+): List<Proposal> {
+    val owner = plain(holder)
+    fun toSelf(concept: String) = owner.isNotEmpty() && owner in plain(concept)
+    // Muchos bancos no escriben "nómina": una transferencia grande que se repite cada mes del mismo pagador lo es.
+    val payers = rows
+        .filter { it.amount >= 50_000 && plain(it.concept).startsWith("trf") && !toSelf(it.concept) }
+        .groupBy { plain(it.concept) }
+        .filterValues { list -> list.map { YearMonth.from(it.date) }.distinct().size >= 2 }
+        .keys + movements.filter { it.kind == Kind.INCOME && it.category == SALARY && it.note.isNotBlank() }
+        .map { plain(it.note) }
     // Entradas en Trade Republic: cada una puede explicar una salida de esta cuenta.
     val received = incoming.filter { it.amount > 0 && !it.card && !it.salary }.toMutableList()
     val known = movements.map { it.id }.toSet()
@@ -139,10 +162,10 @@ fun Data.proposeImport(rows: List<StatementRow>, incoming: List<BankRow> = empty
         val kind = if (row.amount < 0) Kind.EXPENSE else Kind.INCOME
         val category = when {
             kind == Kind.EXPENSE -> guessCategory(row.concept)
-            isSalary(row.concept) -> SALARY
+            isSalary(row.concept) || plain(row.concept) in payers -> SALARY
             else -> INCOME_TYPES.last()
         }
-        val method = if (Regex("tarjeta|compra|tpv").containsMatchIn(plain(row.concept))) "Tarjeta" else "Transferencia bancaria"
+        val method = if (category == GIFTS) CUSHION else if (Regex("^tj-|tarjeta|compra|tpv").containsMatchIn(plain(row.concept))) "Tarjeta" else "Transferencia bancaria"
         val movement = Movement(row.id, row.date, kind, category, Math.abs(row.amount), method, row.concept)
         val same = manual.firstOrNull {
             it.kind == kind && it.amount == movement.amount &&
@@ -156,6 +179,7 @@ fun Data.proposeImport(rows: List<StatementRow>, incoming: List<BankRow> = empty
         when {
             arrived != null -> Proposal(movement, false, "Entra ese día en Trade Republic: traspaso")
             same != null -> Proposal(movement, false, "Ya apuntado")
+            toSelf(row.concept) -> Proposal(movement, false, "Transferencia a tu nombre: traspaso")
             Regex("trade republic|traspaso").containsMatchIn(plain(row.concept)) ->
                 Proposal(movement, false, "Parece un traspaso entre tus cuentas")
             else -> Proposal(movement, true)
