@@ -43,13 +43,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val input = getApplication<Application>().contentResolver.openInputStream(uri)
             val bytes = checkNotNull(input).use { it.readBytes() }
-            var text = bytes.decodeToString()
-            if ('\uFFFD' in text) text = String(bytes, Charsets.ISO_8859_1)
-            val file = parseStatement(text)
+            val file = if (isXlsx(bytes)) statementFrom(readXlsx(bytes)) else {
+                var text = bytes.decodeToString()
+                if ('\uFFFD' in text) text = String(bytes, Charsets.ISO_8859_1)
+                parseStatement(text)
+            }
             statementErrors = file.unreadable
-            proposals = data.proposeImport(file.rows)
+            proposals = data.proposeImport(file.rows, bank?.rows.orEmpty())
         } catch (e: Exception) {
-            toast(e.message ?: "No se pudo leer el CSV")
+            toast(e.message ?: "No se pudo leer el fichero")
         }
     }
 

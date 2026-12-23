@@ -21,6 +21,8 @@ data class BankRow(
     val name: String,
     val card: Boolean,
     val salary: Boolean = false,
+    /** Código de actividad del comercio (MCC), solo en pagos con tarjeta. */
+    val mcc: String = "",
 )
 
 data class BankFile(
@@ -123,7 +125,7 @@ fun parseTradeRepublic(text: String): BankFile {
                 trades.add(Trade(key, date, kind, isin, name, shares, net + cents(get("tax"))))
             } else {
                 val text = listOf(get("description"), get("payment_reference"), name).joinToString(" ")
-                rows.add(BankRow(date, net, name, card, net > 0 && !card && isSalary(text)))
+                rows.add(BankRow(date, net, name, card, net > 0 && !card && isSalary(text), get("mcc_code")))
             }
         } catch (e: Exception) {
             unreadable.add(index + 2)

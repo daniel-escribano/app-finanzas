@@ -1,0 +1,45 @@
+package finanzas.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class XlsxTest {
+    private fun xlsx(vararg parts: Pair<String, String>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            parts.forEach { (name, text) ->
+                zip.putNextEntry(ZipEntry(name)); zip.write(text.toByteArray()); zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    @Test fun readsStatementWithNumericDates() {
+        val ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+        fun s(ref: String, i: Int) = """<c r="$ref" t="s"><v>$i</v></c>"""
+        val bytes = xlsx(
+            "xl/sharedStrings.xml" to "<sst xmlns=\"$ns\">" +
+                listOf("Fecha", "Concepto", "Importe", "COMPRA CONSUM").joinToString("") { "<si><t>$it</t></si>" } + "</sst>",
+            "xl/worksheets/sheet1.xml" to "<worksheet xmlns=\"$ns\"><sheetData>" +
+                "<row>${s("A1", 0)}${s("C1", 1)}${s("D1", 2)}</row>" +
+                "<row><c r=\"A2\" s=\"1\"><v>46366</v></c>${s("C2", 3)}<c r=\"D2\"><v>-45.899999999999999</v></c></row>" +
+                "</sheetData></worksheet>",
+        )
+        val row = statementFrom(readXlsx(bytes)).rows.single()
+        assertEquals(LocalDate.of(2026, 12, 10), row.date)
+        assertEquals(-4_590L, row.amount)
+        assertEquals("COMPRA CONSUM", row.concept)
+    }
+
+    @Test fun suggestsFromMerchantCodeAndSpotsOwnTransfers() {
+        val day = LocalDate.of(2026, 12, 5)
+        assertEquals("Ocio y Restauración", Data().guessCategory(BankRow(day, -3_000, "NEKOSAN", true, mcc = "5812")))
+        val out = StatementRow("rv:x", day, -200_000, "TRANSFERENCIA")
+        val received = listOf(BankRow(day.plusDays(1), 200_000, "Yo", false))
+        assertEquals(false, Data().proposeImport(listOf(out), received).single().include)
+    }
+}

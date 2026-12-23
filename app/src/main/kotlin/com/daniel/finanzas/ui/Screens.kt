@@ -56,7 +56,7 @@ fun Home(data: Data, today: LocalDate, onInvestments: () -> Unit, onStatement: (
             "Invertido (parte del saldo)", formatCents(data.portfolio().invested),
             Modifier.fillMaxWidth().clickable(onClick = onInvestments),
         )
-        OutlinedButton(onStatement, Modifier.fillMaxWidth()) { Text("Importar CSV de Ruralvia") }
+        OutlinedButton(onStatement, Modifier.fillMaxWidth()) { Text("Importar extracto de Ruralvia") }
         val first = data.startOf(c.start)
         Text(
             if (today < first) "El plan empieza el ${first.pretty()}"

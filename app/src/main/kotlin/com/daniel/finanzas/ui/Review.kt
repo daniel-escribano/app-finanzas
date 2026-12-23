@@ -74,7 +74,7 @@ fun ReviewScreen(vm: MainViewModel, onClose: () -> Unit, onAdd: (Movement) -> Un
                     Flag(row.name, "${row.date.pretty()} · ${if (row.card) "Tarjeta" else "Transferencia"}", formatCents(-row.amount)) {
                         onAdd(
                             Movement(
-                                UUID.randomUUID().toString(), row.date, Kind.EXPENSE, "", -row.amount,
+                                UUID.randomUUID().toString(), row.date, Kind.EXPENSE, data.guessCategory(row), -row.amount,
                                 if (row.card) "Tarjeta" else "Transferencia bancaria", row.name,
                             )
                         )

@@ -25,6 +25,9 @@ private val dateFormats = listOf("d/M/uuuu", "d-M-uuuu", "uuuu-M-d", "d/M/uu", "
 
 private fun parseDate(text: String): LocalDate? {
     val first = text.trim().substringBefore(' ')
+    // En XLSX las fechas son días desde el 30-12-1899.
+    val serial = first.toBigDecimalOrNull()?.toInt()
+    if (serial != null && serial in 30_000..80_000) return LocalDate.of(1899, 12, 30).plusDays(serial.toLong())
     return dateFormats.firstNotNullOfOrNull { runCatching { LocalDate.parse(first, it) }.getOrNull() }
 }
 
@@ -58,8 +61,16 @@ fun parseStatement(text: String): Statement {
     for (sep in listOf(';', '\t', ',', '|')) {
         val records = runCatching { splitCsv(clean, sep) }.getOrNull() ?: continue
         // Los bancos suelen poner título y datos de la cuenta antes de la cabecera.
+        if (records.take(25).none { columnsOf(it) != null }) continue
+        return statementFrom(records)
+    }
+    throw IllegalArgumentException("No encuentro las columnas de fecha, concepto e importe")
+}
+
+/** Filas ya separadas en celdas, vengan de CSV o de XLSX. */
+fun statementFrom(records: List<List<String>>): Statement {
         val at = records.take(25).indexOfFirst { columnsOf(it) != null }
-        if (at < 0) continue
+        require(at >= 0) { "No encuentro las columnas de fecha, concepto e importe" }
         val c = columnsOf(records[at])!!
         val rows = mutableListOf<StatementRow>()
         val unreadable = mutableListOf<Int>()
@@ -81,8 +92,6 @@ fun parseStatement(text: String): Statement {
             rows.add(StatementRow("$STATEMENT_ID$key|$n", date, amount, concept))
         }
         return Statement(rows, unreadable)
-    }
-    throw IllegalArgumentException("No encuentro las columnas de fecha, concepto e importe")
 }
 
 data class Proposal(val movement: Movement, val include: Boolean, val reason: String = "")
@@ -97,14 +106,33 @@ private val keywords = listOf(
     "Salud y Deporte" to "farmacia|gimnasio|decathlon|clinica",
 )
 
-private fun Data.guessCategory(concept: String): String {
+private val merchantCodes = mapOf(
+    "Supermercado / Alimentación" to listOf("5411", "5422", "5451", "5462", "5499"),
+    "Ocio y Restauración" to listOf("5811", "5812", "5813", "5814", "7832", "7922", "7999"),
+    "Compras y Ropa" to listOf("5311", "5611", "5621", "5631", "5641", "5651", "5661", "5691", "5699", "5944"),
+    "Transporte" to listOf("4111", "4112", "4121", "4131", "4784", "5541", "5542", "7523"),
+    CAR to listOf("5531", "5532", "5533", "7531", "7534", "7538"),
+    "Suscripciones y Móvil" to listOf("4814", "4899", "5815", "5816", "5817", "5818"),
+    "Salud y Deporte" to listOf("5912", "5941", "7997", "8011", "8021", "8099"),
+    "Efectivo" to listOf("6010", "6011"),
+)
+
+/** Categoría probable de un pago con tarjeta: por código de comercio y, si no, por nombre. */
+fun Data.guessCategory(row: BankRow): String {
+    val known = expenseCategories()
+    return merchantCodes.entries.firstOrNull { row.mcc in it.value && it.key in known }?.key ?: guessCategory(row.name)
+}
+
+fun Data.guessCategory(concept: String): String {
     val categories = expenseCategories()
     val hit = keywords.firstOrNull { it.first in categories && Regex(it.second).containsMatchIn(plain(concept)) }
     return hit?.first ?: categories.firstOrNull { it.startsWith("Otros") } ?: categories.first()
 }
 
 /** Lo ya importado no aparece; lo dudoso sale desmarcado. */
-fun Data.proposeImport(rows: List<StatementRow>): List<Proposal> {
+fun Data.proposeImport(rows: List<StatementRow>, incoming: List<BankRow> = emptyList()): List<Proposal> {
+    // Entradas en Trade Republic: cada una puede explicar una salida de esta cuenta.
+    val received = incoming.filter { it.amount > 0 && !it.card && !it.salary }.toMutableList()
     val known = movements.map { it.id }.toSet()
     val manual = movements.filterNot { it.id.startsWith(STATEMENT_ID) }.toMutableList()
     return rows.filter { it.id !in known && it.amount != 0L }.sortedBy { it.date }.map { row ->
@@ -121,7 +149,12 @@ fun Data.proposeImport(rows: List<StatementRow>): List<Proposal> {
                 Math.abs(it.date.toEpochDay() - row.date.toEpochDay()) <= 3
         }
         if (same != null) manual.remove(same)
+        val arrived = if (kind != Kind.EXPENSE) null else received.firstOrNull {
+            it.amount == movement.amount && Math.abs(it.date.toEpochDay() - row.date.toEpochDay()) <= 3
+        }
+        if (arrived != null) received.remove(arrived)
         when {
+            arrived != null -> Proposal(movement, false, "Entra ese día en Trade Republic: traspaso")
             same != null -> Proposal(movement, false, "Ya apuntado")
             Regex("trade republic|traspaso").containsMatchIn(plain(row.concept)) ->
                 Proposal(movement, false, "Parece un traspaso entre tus cuentas")
