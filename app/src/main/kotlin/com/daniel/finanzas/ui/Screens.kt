@@ -96,7 +96,9 @@ fun Breakdown(data: Data, today: LocalDate) {
     var selected by remember { mutableStateOf<YearMonth?>(null) }
     val cycle = selected ?: currentCycle(data, today)
     val lines = data.breakdown(cycle)
-    val total = lines.sumOf { it.spent }
+    val gross = lines.sumOf { it.spent }
+    val refunded = data.refundedIn(cycle)
+    val total = gross - refunded
     val cash = data.movements
         .filter { it.kind == Kind.EXPENSE && it.category == "Efectivo" && data.cycleFor(it) == cycle }
         .sumOf { it.amount }
@@ -106,18 +108,19 @@ fun Breakdown(data: Data, today: LocalDate) {
             Stat("Gasto", formatCents(total), Modifier.weight(1f))
             Stat("Margen", formatCents(data.config.spendingCap - total), Modifier.weight(1f))
         }
+        if (refunded > 0) Line("Ya descontado en reembolsos", formatCents(refunded))
         Line("Retirado en efectivo", formatCents(cash))
-        if (total > 0) Canvas(Modifier.size(180.dp).align(Alignment.CenterHorizontally).padding(16.dp)) {
+        if (gross > 0) Canvas(Modifier.size(180.dp).align(Alignment.CenterHorizontally).padding(16.dp)) {
             var angle = -90f
             lines.forEachIndexed { i, line ->
-                val sweep = 360f * line.spent / total
+                val sweep = 360f * line.spent / gross
                 drawArc(palette[i % palette.size], angle, sweep, useCenter = false, style = Stroke(28.dp.toPx()))
                 angle += sweep
             }
         }
         lines.forEachIndexed { i, line ->
             Column {
-                val percent = if (total > 0) line.spent * 100 / total else 0
+                val percent = if (gross > 0) line.spent * 100 / gross else 0
                 Text("● ${line.name}", color = palette[i % palette.size], fontWeight = FontWeight.Bold)
                 Line("${formatCents(line.spent)} de ${formatCents(line.budget)}", "$percent %")
                 Line("Diferencia", formatCents(line.budget - line.spent))

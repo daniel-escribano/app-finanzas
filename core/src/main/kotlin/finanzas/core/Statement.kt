@@ -109,6 +109,12 @@ fun statementFrom(records: List<List<String>>): Statement {
         return Statement(rows, unreadable, holder.orEmpty().trim())
 }
 
+/** Bizum, transferencias recibidas y devoluciones de compras. */
+fun looksLikeRefund(concept: String): Boolean {
+    val text = plain(concept)
+    return "bizum" in text || text.startsWith("trf") || text.startsWith("dev")
+}
+
 data class Proposal(val movement: Movement, val include: Boolean, val reason: String = "")
 
 // El orden importa: gasolineras antes que supermercados y "amazon prime" antes que "amazon".
@@ -171,6 +177,7 @@ fun Data.proposeImport(
         val category = when {
             kind == Kind.EXPENSE -> guessCategory(row.concept)
             isSalary(row.concept) || plain(row.concept) in payers -> SALARY
+            looksLikeRefund(row.concept) && !toSelf(row.concept) -> REFUND
             else -> INCOME_TYPES.last()
         }
         val method = if (category == GIFTS) CUSHION else if (Regex("^tj-|tarjeta|compra|tpv").containsMatchIn(plain(row.concept))) "Tarjeta" else "Transferencia bancaria"

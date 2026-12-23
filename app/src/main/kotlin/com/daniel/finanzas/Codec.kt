@@ -30,7 +30,7 @@ object Codec {
             JSONObject().put("id", it.id).put("date", it.date.toString()).put("kind", it.kind.name)
                 .put("isin", it.isin).put("name", it.name).put("shares", it.shares).put("amount", it.amount)
         }
-        return JSONObject().put("version", VERSION).put("config", config).put("trades", JSONArray(trades))
+        return JSONObject().put("version", VERSION).put("refunds", true).put("config", config).put("trades", JSONArray(trades))
             .put("movements", JSONArray(movements)).put("projects", JSONArray(projects)).toString(1)
     }
 
@@ -49,6 +49,8 @@ object Codec {
             firstIncome = c.getLong("firstIncome"),
             categories = c.getJSONArray("categories").objects().map { Category(it.getString("name"), it.getLong("budget")) },
         )
+        // Los datos anteriores a los reembolsos traen los Bizum importados como ingresos.
+        val tagged = root.optBoolean("refunds")
         val movements = root.getJSONArray("movements").objects().map {
             Movement(
                 id = it.getString("id"),
@@ -61,6 +63,11 @@ object Codec {
                 project = it.getString("project"),
                 cycle = it.getString("cycle").ifEmpty { null }?.let(YearMonth::parse),
             )
+        }
+.map { m ->
+            val old = !tagged && m.kind == Kind.INCOME && m.category == INCOME_TYPES.last() &&
+                m.id.startsWith(STATEMENT_ID) && looksLikeRefund(m.note)
+            if (old) m.copy(category = REFUND) else m
         }
         val projects = root.getJSONArray("projects").objects().map {
             Project(it.getString("name"), it.getLong("budget"), it.getString("state"), it.getString("note"))

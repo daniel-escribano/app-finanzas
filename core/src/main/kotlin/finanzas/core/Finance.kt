@@ -57,20 +57,21 @@ data class CycleSummary(
 
 private fun Data.summary(cycle: YearMonth, opening: Long): CycleSummary {
     val mine = movements.filter { cycleFor(it) == cycle }
-    val incomes = mine.filter { it.kind == Kind.INCOME }
+    val (refunds, incomes) = mine.filter { it.kind == Kind.INCOME }.partition { it.category == REFUND }
+    val refunded = refunds.sumOf { it.amount }
     val salaries = incomes.filter { it.category == SALARY }
     val planned = if (cycle == config.start) config.firstIncome else config.income
     val base = if (salaries.isEmpty()) planned else salaries.sumOf { it.amount }
     val income = base + incomes.filter { it.category != SALARY }.sumOf { it.amount }
     val spent = mine.filter { it.kind == Kind.EXPENSE }
-    val expenses = spent.sumOf { it.amount }
+    val expenses = spent.sumOf { it.amount } - refunded
     return CycleSummary(
         cycle = cycle,
         openingBalance = opening,
         income = income,
         plannedSaving = planned - config.spendingCap,
         expenses = expenses,
-        budgeted = spent.filter { it.method != CUSHION }.sumOf { it.amount },
+        budgeted = spent.filter { it.method != CUSHION }.sumOf { it.amount } - refunded,
         saved = income - expenses,
         closingBalance = opening + income - expenses,
     )
@@ -114,6 +115,9 @@ fun Data.overview(today: LocalDate): Overview {
 }
 
 data class CategoryLine(val name: String, val budget: Long, val spent: Long)
+
+fun Data.refundedIn(cycle: YearMonth): Long =
+    movements.filter { it.kind == Kind.INCOME && it.category == REFUND && cycleFor(it) == cycle }.sumOf { it.amount }
 
 /** Incluye categorías con gasto aunque ya no estén en Ajustes. Sin colchón. */
 fun Data.breakdown(cycle: YearMonth): List<CategoryLine> {

@@ -14,7 +14,9 @@ const val GIFTS = "Regalos"
 /** Categorías fijas que se siguen aparte. */
 val TRACKED = listOf(CAR, GIFTS)
 const val CUSHION = "Colchón / Extraordinario"
-val INCOME_TYPES = listOf(SALARY, "Paga extra", "Devolución", "Regalo", "Otros ingresos")
+/** Dinero que te devuelven de un gasto: resta del gasto en vez de contar como ingreso. */
+const val REFUND = "Reembolso"
+val INCOME_TYPES = listOf(SALARY, REFUND, "Paga extra", "Devolución", "Regalo", "Otros ingresos")
 val METHODS = listOf("Tarjeta", "Efectivo", "Bizum", "Transferencia bancaria", CUSHION)
 val PROJECT_STATES = listOf("Planificado", "En curso", "Cerrado")
 

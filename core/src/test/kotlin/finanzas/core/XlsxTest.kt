@@ -70,6 +70,22 @@ class XlsxTest {
         assertEquals(null, openingAt(day.plusDays(5), rows, broker))
     }
 
+    @Test fun refundsReduceSpendingButNotTheBalance() {
+        val day = LocalDate.of(2026, 12, 29)
+        fun rows(vararg r: Pair<Long, String>) = r.mapIndexed { i, (a, c) -> StatementRow("rv:$i", day, a, c) }
+        val p = Data().proposeImport(
+            rows(-5_000L to "tj-cena", 2_000L to "abono bizum - cena", 700L to "ingreso en efectivo"),
+        ).map { it.movement }
+        assertEquals(listOf("Ocio y Restauración", REFUND, "Otros ingresos"), p.map { it.category })
+        val d = Data(movements = p)
+        val cycle = d.cycleOf(day)
+        val summary = d.planYear(0).first { it.cycle == cycle }
+        assertEquals(3_000, summary.expenses)
+        assertEquals(3_000, summary.budgeted)
+        assertEquals(Data().config.firstIncome + 700, summary.income)
+        assertEquals(2_000, d.refundedIn(cycle))
+    }
+
     @Test fun suggestsFromMerchantCodeAndSpotsOwnTransfers() {
         val day = LocalDate.of(2026, 12, 5)
         assertEquals("Ocio y Restauración", Data().guessCategory(BankRow(day, -3_000, "NEKOSAN", true, mcc = "5812")))
