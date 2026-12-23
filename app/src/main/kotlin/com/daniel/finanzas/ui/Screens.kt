@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,10 +70,18 @@ fun Home(data: Data, today: LocalDate, onInvestments: () -> Unit, onStatement: (
 fun Movements(data: Data, today: LocalDate, onReview: () -> Unit, onEdit: (Movement) -> Unit) {
     var selected by remember { mutableStateOf<YearMonth?>(null) }
     val cycle = selected ?: currentCycle(data, today)
-    val list = data.movements.filter { data.cycleFor(it) == cycle }.sortedByDescending { it.date }
+    var filter by rememberSaveable { mutableStateOf<Kind?>(null) }
+    val list = data.movements
+        .filter { data.cycleFor(it) == cycle && (filter == null || it.kind == filter) }
+        .sortedByDescending { it.date }
     Column {
         CycleSelector(data, cycle) { selected = it }
         OutlinedButton(onReview, Modifier.fillMaxWidth()) { Text("Revisar con Trade Republic") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(null to "Todos", Kind.EXPENSE to "Gastos", Kind.INCOME to "Ingresos").forEach { (kind, name) ->
+                FilterChip(filter == kind, { filter = kind }, { Text(name) })
+            }
+        }
         if (list.isEmpty()) Text("Sin movimientos en este ciclo", Modifier.padding(16.dp))
         LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
             items(list, key = { it.id }) { m ->

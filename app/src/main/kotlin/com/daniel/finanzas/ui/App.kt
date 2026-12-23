@@ -24,7 +24,7 @@ import java.time.LocalDate
 
 private val tabs = listOf(
     "Inicio" to Icons.Default.Home,
-    "Gastos" to Icons.AutoMirrored.Filled.List,
+    "Movimientos" to Icons.AutoMirrored.Filled.List,
     "Desglose" to Icons.Default.Info,
     "Anual" to Icons.Default.DateRange,
     "Viajes" to Icons.Default.Place,
@@ -98,7 +98,7 @@ fun App(vm: MainViewModel = viewModel()) {
             bottomBar = {
                 if (!settings) NavigationBar {
                     tabs.forEachIndexed { i, (name, icon) ->
-                        NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(name) })
+                        NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(name, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) })
                     }
                 }
             },
