@@ -18,6 +18,7 @@ class StoreTest {
             Movement("b", LocalDate.of(2026, 12, 29), Kind.EXPENSE, "Transporte", 100, CUSHION, project = "Viaje"),
         ),
         projects = listOf(Project("Viaje", 50_000)),
+        trades = listOf(Trade("t", LocalDate.of(2026, 12, 1), TradeKind.BUY, "IE00", "MSCI", "1.5", -10_000)),
     )
 
     @Test fun roundTrip() {

@@ -21,10 +21,10 @@ private const val DAY = 86_400_000L
 @Composable
 fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, draft: Movement? = null, onClose: () -> Unit) {
     val data = vm.data
-    var kind by rememberSaveable { mutableStateOf(old?.kind ?: Kind.EXPENSE) }
+    var kind by rememberSaveable { mutableStateOf(old?.kind ?: draft?.kind ?: Kind.EXPENSE) }
     var amount by rememberSaveable { mutableStateOf((old ?: draft)?.amount?.editable() ?: "") }
     var day by rememberSaveable { mutableStateOf((old?.date ?: draft?.date ?: today).toEpochDay()) }
-    var category by rememberSaveable { mutableStateOf(old?.category ?: "") }
+    var category by rememberSaveable { mutableStateOf(old?.category ?: draft?.category ?: "") }
     var method by rememberSaveable { mutableStateOf(old?.method ?: draft?.method ?: METHODS[0]) }
     var note by rememberSaveable { mutableStateOf(old?.note ?: draft?.note ?: "") }
     var project by rememberSaveable { mutableStateOf(old?.project ?: "") }
@@ -34,7 +34,8 @@ fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, draft: Mov
 
     val date = LocalDate.ofEpochDay(day)
     val categories = if (kind == Kind.INCOME) INCOME_TYPES else data.expenseCategories()
-    val cycle = if (chosen.isNotEmpty()) YearMonth.parse(chosen) else defaultCycle(date, category, data.config.payDay)
+    val cycle = if (chosen.isNotEmpty()) YearMonth.parse(chosen) else if (category == SALARY) defaultCycle(date, category, data.config.payDay)
+        else data.cycleOf(date)
     val cents = parseCents(amount)
 
     BackHandler(onBack = onClose)
@@ -66,11 +67,12 @@ fun MovementForm(vm: MainViewModel, old: Movement?, today: LocalDate, draft: Mov
             Field("Concepto / notas", note, { note = it })
             if (kind == Kind.INCOME) {
                 Text("Cuenta en el ciclo")
-                CycleSelector(cycle, data.config.payDay) { chosen = it.toString() }
+                CycleSelector(data, cycle) { chosen = it.toString() }
             }
             Button(
                 onClick = {
-                    val override = cycle.takeIf { kind == Kind.INCOME && it != cycleOf(date, data.config.payDay) }
+                    val natural = if (category == SALARY) defaultCycle(date, category, data.config.payDay) else data.cycleOf(date)
+                    val override = cycle.takeIf { kind == Kind.INCOME && it != natural }
                     vm.saveMovement(
                         Movement(
                             old?.id ?: UUID.randomUUID().toString(), date, kind, category, cents!!, method,

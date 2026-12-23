@@ -13,8 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import finanzas.core.cycleEnd
-import finanzas.core.cycleStart
+import finanzas.core.Data
+import finanzas.core.endOf
+import finanzas.core.startOf
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -23,7 +24,7 @@ import java.util.Locale
 private val shortDate = DateTimeFormatter.ofPattern("d MMM yy", Locale("es", "ES"))
 fun LocalDate.pretty(): String = format(shortDate)
 fun YearMonth.label(): String = "%d/%02d".format(year, monthValue)
-fun YearMonth.range(payDay: Int) = "${cycleStart(this, payDay).pretty()} → ${cycleEnd(this, payDay).pretty()}"
+fun Data.range(cycle: YearMonth) = "${startOf(cycle).pretty()} → ${endOf(cycle).pretty()}"
 
 /** Importe en céntimos como texto editable. */
 fun Long.editable(): String {
@@ -32,14 +33,14 @@ fun Long.editable(): String {
 }
 
 @Composable
-fun CycleSelector(cycle: YearMonth, payDay: Int, onChange: (YearMonth) -> Unit) {
+fun CycleSelector(data: Data, cycle: YearMonth, onChange: (YearMonth) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton({ onChange(cycle.minusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Ciclo anterior")
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(cycle.label(), fontWeight = FontWeight.Bold)
-            Text(cycle.range(payDay), style = MaterialTheme.typography.bodySmall)
+            Text(data.range(cycle), style = MaterialTheme.typography.bodySmall)
         }
         IconButton({ onChange(cycle.plusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Ciclo siguiente")

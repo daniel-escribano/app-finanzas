@@ -17,7 +17,7 @@ class BankTest {
         val f = file(
             row("2026-12-29", "CARD_TRANSACTION", "-12.500000", "1", name = "Bar, \"\"El\"\" 2"),
             row("2026-12-29", "CARD_TRANSACTION", "-12.500000", "1"),
-            row("2026-12-30", "BUY", "-100.00", "2", category = "TRADING"),
+            row("2026-12-30", "SPLIT", "", "2", category = "CORPORATE_ACTION"),
             row("2026-12-30", "INTEREST_PAYMENT", "3.10", "3"),
             row("2026-12-31", "TRANSFER_INSTANT_OUTBOUND", "-20.000000", "4"),
         )

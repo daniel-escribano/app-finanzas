@@ -117,7 +117,7 @@ fun Settings(vm: MainViewModel) {
         Field("Ahorro objetivo (€)", saving, { saving = it }, number = true)
         Field("Saldo inicial (€)", initial, { initial = it }, number = true)
         Field("Ingreso del primer ciclo (€)", first, { first = it }, number = true)
-        Field("Día de cobro (1-28)", payDay, { payDay = it }, number = true)
+        Field("Día de cobro habitual (1-28), si aún no hay nómina", payDay, { payDay = it }, number = true)
         Button(
             { vm.saveConfig(c.copy(income = i!!, saving = s!!, initialBalance = b!!, firstIncome = f!!, payDay = d!!)) },
             enabled = valid,

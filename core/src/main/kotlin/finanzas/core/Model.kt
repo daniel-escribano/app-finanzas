@@ -64,4 +64,18 @@ data class Data(
     val config: Config = Config(),
     val movements: List<Movement> = emptyList(),
     val projects: List<Project> = emptyList(),
+    val trades: List<Trade> = emptyList(),
+)
+
+enum class TradeKind { BUY, SELL, DIVIDEND, INTEREST }
+
+/** amount: céntimos con signo, ya con comisión e impuestos. shares: decimal como texto. */
+data class Trade(
+    val id: String,
+    val date: LocalDate,
+    val kind: TradeKind,
+    val isin: String,
+    val name: String,
+    val shares: String,
+    val amount: Long,
 )

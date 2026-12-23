@@ -23,10 +23,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadBank(uri: Uri) {
         try {
             val input = getApplication<Application>().contentResolver.openInputStream(uri)
-            bank = parseTradeRepublic(checkNotNull(input).use { it.readBytes().decodeToString() })
+            val file = parseTradeRepublic(checkNotNull(input).use { it.readBytes().decodeToString() })
+            bank = file
+            val merged = (data.trades + file.trades).associateBy { it.id }.values.toList()
+            if (merged.size != data.trades.size) {
+                toast("${merged.size - data.trades.size} operaciones de inversión añadidas")
+                update(data.copy(trades = merged))
+            }
         } catch (e: Exception) {
             toast(e.message ?: "No se pudo leer el CSV")
         }
+    }
+
+    var proposals by mutableStateOf<List<Proposal>?>(null)
+    var statementErrors by mutableStateOf<List<Int>>(emptyList())
+        private set
+
+    fun loadStatement(uri: Uri) {
+        try {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            val bytes = checkNotNull(input).use { it.readBytes() }
+            var text = bytes.decodeToString()
+            if ('\uFFFD' in text) text = String(bytes, Charsets.ISO_8859_1)
+            val file = parseStatement(text)
+            statementErrors = file.unreadable
+            proposals = data.proposeImport(file.rows)
+        } catch (e: Exception) {
+            toast(e.message ?: "No se pudo leer el CSV")
+        }
+    }
+
+    fun importProposals() {
+        val chosen = proposals.orEmpty().filter { it.include }.map { it.movement }
+        update(data.copy(movements = data.movements + chosen))
+        proposals = null
+        toast("${chosen.size} movimientos importados")
     }
 
     private fun toast(text: String) = Toast.makeText(getApplication(), text, Toast.LENGTH_LONG).show()

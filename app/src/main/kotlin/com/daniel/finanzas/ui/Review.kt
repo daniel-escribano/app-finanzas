@@ -26,7 +26,7 @@ fun ReviewScreen(vm: MainViewModel, onClose: () -> Unit, onAdd: (Movement) -> Un
         if (it != null) vm.loadBank(it)
     }
     val data = vm.data
-    val start = cycleStart(data.config.start, data.config.payDay)
+    val start = data.startOf(data.config.start)
     val firstExpense = data.movements.filter { it.kind == Kind.EXPENSE }.minOfOrNull { it.date }
     var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -55,8 +55,19 @@ fun ReviewScreen(vm: MainViewModel, onClose: () -> Unit, onAdd: (Movement) -> Un
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                if (r.missing.isEmpty() && r.differentAmount.isEmpty() && r.notInBank.isEmpty()) {
+                if (r.salaries.isEmpty() && r.missing.isEmpty() && r.differentAmount.isEmpty() && r.notInBank.isEmpty()) {
                     item { Text("Sin errores en este rango.") }
+                }
+                section("Nóminas sin apuntar (toca para añadir)", r.salaries.size)
+                items(r.salaries) { row ->
+                    Flag(row.name, row.date.pretty(), formatCents(row.amount)) {
+                        onAdd(
+                            Movement(
+                                UUID.randomUUID().toString(), row.date, Kind.INCOME, SALARY, row.amount,
+                                "Transferencia bancaria", row.name,
+                            )
+                        )
+                    }
                 }
                 section("Faltan en la app (toca para añadir)", r.missing.size)
                 items(r.missing) { row ->

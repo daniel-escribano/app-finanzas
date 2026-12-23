@@ -15,7 +15,13 @@ import java.time.temporal.ChronoUnit
  */
 
 /** amount en céntimos, con signo: negativo = sale dinero. */
-data class BankRow(val date: LocalDate, val amount: Long, val name: String, val card: Boolean)
+data class BankRow(
+    val date: LocalDate,
+    val amount: Long,
+    val name: String,
+    val card: Boolean,
+    val salary: Boolean = false,
+)
 
 data class BankFile(
     val rows: List<BankRow>,
@@ -23,9 +29,12 @@ data class BankFile(
     val to: LocalDate?,
     /** Líneas que no se han podido leer (número de registro). */
     val unreadable: List<Int>,
+    val trades: List<Trade> = emptyList(),
+    /** Operaciones societarias y entregas que no se contabilizan. */
+    val ignoredTrades: Int = 0,
 )
 
-private fun splitCsv(text: String, sep: Char): List<List<String>> {
+internal fun splitCsv(text: String, sep: Char): List<List<String>> {
     val records = mutableListOf<List<String>>()
     var record = mutableListOf<String>()
     val cell = StringBuilder()
@@ -73,6 +82,8 @@ fun parseTradeRepublic(text: String): BankFile {
     val rows = mutableListOf<BankRow>()
     val unreadable = mutableListOf<Int>()
     val seen = mutableSetOf<String>()
+    val trades = mutableListOf<Trade>()
+    var ignored = 0
     var from: LocalDate? = null
     var to: LocalDate? = null
     records.drop(1).forEachIndexed { index, r ->
@@ -86,17 +97,39 @@ fun parseTradeRepublic(text: String): BankFile {
             if (id.isNotEmpty() && !seen.add(id)) return@forEachIndexed
             val type = get("type")
             val card = type.startsWith("CARD_TRANSACTION")
-            if (get("category") != "CASH" || !(card || type.startsWith("TRANSFER"))) return@forEachIndexed
+            val category = get("category")
+            val kind = when {
+                category == "TRADING" && type == "BUY" -> TradeKind.BUY
+                category == "TRADING" && type == "SELL" -> TradeKind.SELL
+                category == "CASH" && type == "PRIVATE_MARKET_BUY" -> TradeKind.BUY
+                category == "CASH" && type == "DIVIDEND" -> TradeKind.DIVIDEND
+                category == "CASH" && type == "INTEREST_PAYMENT" -> TradeKind.INTEREST
+                else -> null
+            }
+            val daily = category == "CASH" && (card || type.startsWith("TRANSFER"))
+            if (kind == null && !daily) {
+                if (category == "CORPORATE_ACTION" || category == "DELIVERY") ignored++
+                return@forEachIndexed
+            }
             require(get("amount").isNotEmpty())
-            // La comisión, si la hay, siempre resta.
-            val amount = cents(get("amount")) - Math.abs(cents(get("fee")))
+            // La comisión siempre resta; el impuesto viene con su signo.
+            val net = cents(get("amount")) - Math.abs(cents(get("fee")))
             val name = get("name").ifEmpty { get("counterparty_name") }.ifEmpty { get("description") }
-            rows.add(BankRow(date, amount, name, card))
+            if (kind != null) {
+                val shares = get("shares").ifEmpty { "0" }
+                BigDecimal(shares)
+                val isin = get("symbol")
+                val key = id.ifEmpty { "$date|$type|$isin|$net|$shares" }
+                trades.add(Trade(key, date, kind, isin, name, shares, net + cents(get("tax"))))
+            } else {
+                val text = listOf(get("description"), get("payment_reference"), name).joinToString(" ")
+                rows.add(BankRow(date, net, name, card, net > 0 && !card && isSalary(text)))
+            }
         } catch (e: Exception) {
             unreadable.add(index + 2)
         }
     }
-    return BankFile(rows, from, to, unreadable)
+    return BankFile(rows, from, to, unreadable, trades, ignored)
 }
 
 data class Mismatch(val bank: BankRow, val app: Movement)
@@ -109,6 +142,7 @@ data class Review(
     /** Gastos de la app (no en efectivo) que el banco no tiene: repetidos, mal fechados u otro banco. */
     val notInBank: List<Movement>,
     val refunds: List<BankRow>,
+    val salaries: List<BankRow> = emptyList(),
 )
 
 private const val WINDOW = 3L
@@ -122,6 +156,7 @@ fun Data.review(file: BankFile, since: LocalDate): Review {
     // Los de unos días antes pueden casar, pero no se denuncian.
     val candidates = movements
         .filter { it.kind == Kind.EXPENSE && (it.method != "Efectivo" || it.category == "Efectivo") }
+        .filterNot { it.id.startsWith(STATEMENT_ID) }
         .filter { it.date >= from.minusDays(WINDOW) && it.date <= to.plusDays(WINDOW) }
         .sortedBy { it.date }
 
@@ -148,5 +183,10 @@ fun Data.review(file: BankFile, since: LocalDate): Review {
         differentAmount = different,
         notInBank = free.filter { it.date in from..to },
         refunds = file.rows.filter { it.card && it.amount > 0 && it.date >= since },
+        salaries = file.rows.filter { row ->
+            row.salary && row.date >= since && movements.none {
+                it.kind == Kind.INCOME && it.category == SALARY && near(it.date, row.date)
+            }
+        },
     )
 }

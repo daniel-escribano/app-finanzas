@@ -15,11 +15,33 @@ fun cycleEnd(cycle: YearMonth, payDay: Int): LocalDate = cycle.plusMonths(1).atD
 /** Una nómina que llega unos días antes del cobro pertenece al ciclo siguiente. */
 fun defaultCycle(date: LocalDate, category: String, payDay: Int): YearMonth {
     val byDate = cycleOf(date, payDay)
-    val early = category == SALARY && date.dayOfMonth in (payDay - 8) until payDay
+    val early = category == SALARY && date.dayOfMonth in (payDay - 10) until payDay
     return if (early) byDate.plusMonths(1) else byDate
 }
 
-fun Data.cycleFor(m: Movement): YearMonth = m.cycle ?: cycleOf(m.date, config.payDay)
+/** El ciclo empieza el día en que entra su nómina; sin ella, el día de cobro habitual. */
+fun Data.startOf(cycle: YearMonth): LocalDate {
+    val usual = cycle.atDay(config.payDay)
+    return movements
+        .filter { it.kind == Kind.INCOME && it.category == SALARY && salaryCycle(it) == cycle }
+        .filter { it.date >= usual.minusDays(10) && it.date <= usual.plusDays(7) }
+        .maxByOrNull { it.amount }?.date ?: usual
+}
+
+fun Data.endOf(cycle: YearMonth): LocalDate = startOf(cycle.plusMonths(1)).minusDays(1)
+
+fun Data.cycleOf(date: LocalDate): YearMonth {
+    var cycle = YearMonth.from(date).plusMonths(1)
+    while (date < startOf(cycle)) cycle = cycle.minusMonths(1)
+    return cycle
+}
+
+private fun Data.salaryCycle(m: Movement) = m.cycle ?: defaultCycle(m.date, SALARY, config.payDay)
+
+fun Data.cycleFor(m: Movement): YearMonth = when {
+    m.kind == Kind.INCOME && m.category == SALARY -> salaryCycle(m)
+    else -> m.cycle ?: cycleOf(m.date)
+}
 
 data class CycleSummary(
     val cycle: YearMonth,
@@ -72,7 +94,7 @@ data class Overview(
 
 /** Los ciclos empezados cuentan enteros; de los futuros, solo lo ya registrado. */
 fun Data.overview(today: LocalDate): Overview {
-    val current = cycleOf(today, config.payDay)
+    val current = cycleOf(today)
     val shown = maxOf(current, config.start)
     var saved = 0L
     var cycle = config.start

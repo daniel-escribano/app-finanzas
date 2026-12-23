@@ -19,6 +19,11 @@ No objetivos: sincronización, nube, conexión bancaria, iPhone.
 ## Revisión con Trade Republic
 Desde Gastos se abre el CSV de "Exportar transacciones". Se comparan cargos de tarjeta, transferencias y domiciliaciones con los gastos (±3 días). Se marca: falta en la app, importe distinto, en la app pero no en el banco, devoluciones y líneas ilegibles. El CSV no se guarda.
 
+## Ampliación
+- El ciclo empieza el día en que entra la nómina (ventana −10/+7 sobre el día habitual).
+- Inversiones: compras, ventas, dividendos e intereses del CSV de Trade Republic, a coste (sin cotizaciones). Forman parte del saldo.
+- CSV de Ruralvia: importa gastos e ingresos con vista previa; desmarca traspasos propios y lo ya apuntado.
+
 ## Pantallas
 Inicio, Movimientos, Desglose, Anual, Viajes, Ajustes (cifras, categorías, exportar/importar).
 

@@ -26,7 +26,11 @@ object Codec {
         val projects = data.projects.map {
             JSONObject().put("name", it.name).put("budget", it.budget).put("state", it.state).put("note", it.note)
         }
-        return JSONObject().put("version", VERSION).put("config", config)
+        val trades = data.trades.map {
+            JSONObject().put("id", it.id).put("date", it.date.toString()).put("kind", it.kind.name)
+                .put("isin", it.isin).put("name", it.name).put("shares", it.shares).put("amount", it.amount)
+        }
+        return JSONObject().put("version", VERSION).put("config", config).put("trades", JSONArray(trades))
             .put("movements", JSONArray(movements)).put("projects", JSONArray(projects)).toString(1)
     }
 
@@ -61,7 +65,14 @@ object Codec {
         val projects = root.getJSONArray("projects").objects().map {
             Project(it.getString("name"), it.getLong("budget"), it.getString("state"), it.getString("note"))
         }
-        return Data(config, movements, projects)
+        // Las copias anteriores no traen inversiones.
+        val trades = root.optJSONArray("trades")?.objects().orEmpty().map {
+            Trade(
+                it.getString("id"), LocalDate.parse(it.getString("date")), TradeKind.valueOf(it.getString("kind")),
+                it.getString("isin"), it.getString("name"), it.getString("shares"), it.getLong("amount"),
+            )
+        }
+        return Data(config, movements, projects, trades)
     }
 
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }

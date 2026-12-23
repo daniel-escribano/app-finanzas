@@ -26,7 +26,7 @@ private val palette = listOf(
 ).map { Color(it) }
 
 private fun currentCycle(data: Data, today: LocalDate) =
-    maxOf(cycleOf(today, data.config.payDay), data.config.start)
+    maxOf(data.cycleOf(today), data.config.start)
 
 @Composable
 private fun Page(content: @Composable ColumnScope.() -> Unit) {
@@ -38,7 +38,7 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun Home(data: Data, today: LocalDate) {
+fun Home(data: Data, today: LocalDate, onInvestments: () -> Unit, onStatement: () -> Unit) {
     val o = data.overview(today)
     val c = data.config
     Page {
@@ -52,10 +52,15 @@ fun Home(data: Data, today: LocalDate) {
         Text("${formatCents(used)} gastados de ${formatCents(c.spendingCap)}")
         Stat("Cuánto tengo (saldo)", formatCents(o.balance), Modifier.fillMaxWidth())
         Stat("Ahorrado en el plan", formatCents(o.saved), Modifier.fillMaxWidth())
-        val first = cycleStart(c.start, c.payDay)
+        Stat(
+            "Invertido (parte del saldo)", formatCents(data.portfolio().invested),
+            Modifier.fillMaxWidth().clickable(onClick = onInvestments),
+        )
+        OutlinedButton(onStatement, Modifier.fillMaxWidth()) { Text("Importar CSV de Ruralvia") }
+        val first = data.startOf(c.start)
         Text(
             if (today < first) "El plan empieza el ${first.pretty()}"
-            else "Periodo ${o.cycle.label()} · ${o.cycle.range(c.payDay)}"
+            else "Periodo ${o.cycle.label()} · ${data.range(o.cycle)}"
         )
     }
 }
@@ -66,7 +71,7 @@ fun Movements(data: Data, today: LocalDate, onReview: () -> Unit, onEdit: (Movem
     val cycle = selected ?: currentCycle(data, today)
     val list = data.movements.filter { data.cycleFor(it) == cycle }.sortedByDescending { it.date }
     Column {
-        CycleSelector(cycle, data.config.payDay) { selected = it }
+        CycleSelector(data, cycle) { selected = it }
         OutlinedButton(onReview, Modifier.fillMaxWidth()) { Text("Revisar con Trade Republic") }
         if (list.isEmpty()) Text("Sin movimientos en este ciclo", Modifier.padding(16.dp))
         LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -96,7 +101,7 @@ fun Breakdown(data: Data, today: LocalDate) {
         .filter { it.kind == Kind.EXPENSE && it.category == "Efectivo" && data.cycleFor(it) == cycle }
         .sumOf { it.amount }
     Page {
-        CycleSelector(cycle, data.config.payDay) { selected = it }
+        CycleSelector(data, cycle) { selected = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Stat("Gasto", formatCents(total), Modifier.weight(1f))
             Stat("Margen", formatCents(data.config.spendingCap - total), Modifier.weight(1f))

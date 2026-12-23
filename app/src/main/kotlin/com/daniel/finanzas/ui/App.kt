@@ -54,6 +54,7 @@ fun App(vm: MainViewModel = viewModel()) {
         var adding by remember { mutableStateOf(false) }
         var draft by remember { mutableStateOf<Movement?>(null) }
         var reviewing by rememberSaveable { mutableStateOf(false) }
+        var investing by rememberSaveable { mutableStateOf(false) }
         val today = rememberToday()
 
         if (vm.broken) {
@@ -68,7 +69,18 @@ fun App(vm: MainViewModel = viewModel()) {
             ReviewScreen(vm, onClose = { reviewing = false }, onAdd = { draft = it }, onEdit = { editing = it })
             return@MaterialTheme
         }
+        if (investing) {
+            Investments(vm) { investing = false }
+            return@MaterialTheme
+        }
+        if (vm.proposals != null) {
+            ImportScreen(vm)
+            return@MaterialTheme
+        }
         BackHandler(settings || tab != 0) { if (settings) settings = false else tab = 0 }
+        val statement = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+            if (it != null) vm.loadStatement(it)
+        }
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -100,7 +112,7 @@ fun App(vm: MainViewModel = viewModel()) {
         ) { padding ->
             Box(Modifier.padding(padding).padding(horizontal = 16.dp)) {
                 if (settings) Settings(vm) else when (tab) {
-                    0 -> Home(vm.data, today)
+                    0 -> Home(vm.data, today, { investing = true }) { statement.launch(arrayOf("*/*")) }
                     1 -> Movements(vm.data, today, { reviewing = true }) { editing = it }
                     2 -> Breakdown(vm.data, today)
                     3 -> Annual(vm.data)
