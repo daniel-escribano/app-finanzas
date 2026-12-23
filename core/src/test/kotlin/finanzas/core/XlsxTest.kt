@@ -53,6 +53,23 @@ class XlsxTest {
         assertEquals(listOf("Transporte", "Transporte"), p.drop(3).map { it.movement.category })
     }
 
+    @Test fun openingBalanceIsTheEveOfTheStart() {
+        val day = LocalDate.of(2026, 12, 22)
+        // Lo más reciente primero, como lo da el banco.
+        val rows = listOf(
+            StatementRow("c", day, 500, "x", 9_999),
+            StatementRow("b", day.minusDays(1), -100, "x", 4_000),
+            StatementRow("a", day.minusDays(1), -100, "x", 4_100),
+        )
+        val broker = BankFile(
+            rows = emptyList(), from = day.minusDays(30), to = day, unreadable = emptyList(),
+            trades = listOf(Trade("t", day.minusDays(9), TradeKind.BUY, "IE", "MSCI", "1", -300)),
+            cash = listOf(CashEntry(day.minusDays(10), 1_000), CashEntry(day.minusDays(9), -300), CashEntry(day, 50)),
+        )
+        assertEquals(Opening(4_000, 700, 300), openingAt(day, rows, broker))
+        assertEquals(null, openingAt(day.plusDays(5), rows, broker))
+    }
+
     @Test fun suggestsFromMerchantCodeAndSpotsOwnTransfers() {
         val day = LocalDate.of(2026, 12, 5)
         assertEquals("Ocio y Restauración", Data().guessCategory(BankRow(day, -3_000, "NEKOSAN", true, mcc = "5812")))

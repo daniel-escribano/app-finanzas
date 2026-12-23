@@ -25,6 +25,9 @@ data class BankRow(
     val mcc: String = "",
 )
 
+/** Variación de efectivo de cualquier apunte, inversiones incluidas. */
+data class CashEntry(val date: LocalDate, val amount: Long)
+
 data class BankFile(
     val rows: List<BankRow>,
     val from: LocalDate?,
@@ -34,6 +37,7 @@ data class BankFile(
     val trades: List<Trade> = emptyList(),
     /** Operaciones societarias y entregas que no se contabilizan. */
     val ignoredTrades: Int = 0,
+    val cash: List<CashEntry> = emptyList(),
 )
 
 internal fun splitCsv(text: String, sep: Char): List<List<String>> {
@@ -86,6 +90,7 @@ fun parseTradeRepublic(text: String): BankFile {
     val seen = mutableSetOf<String>()
     val trades = mutableListOf<Trade>()
     var ignored = 0
+    val cash = mutableListOf<CashEntry>()
     var from: LocalDate? = null
     var to: LocalDate? = null
     records.drop(1).forEachIndexed { index, r ->
@@ -98,6 +103,8 @@ fun parseTradeRepublic(text: String): BankFile {
             val id = get("transaction_id")
             if (id.isNotEmpty() && !seen.add(id)) return@forEachIndexed
             val type = get("type")
+            val delta = cents(get("amount")) - Math.abs(cents(get("fee"))) + cents(get("tax"))
+            if (delta != 0L) cash.add(CashEntry(date, delta))
             val card = type.startsWith("CARD_TRANSACTION")
             val category = get("category")
             val kind = when {
@@ -131,7 +138,7 @@ fun parseTradeRepublic(text: String): BankFile {
             unreadable.add(index + 2)
         }
     }
-    return BankFile(rows, from, to, unreadable, trades, ignored)
+    return BankFile(rows, from, to, unreadable, trades, ignored, cash)
 }
 
 data class Mismatch(val bank: BankRow, val app: Movement)

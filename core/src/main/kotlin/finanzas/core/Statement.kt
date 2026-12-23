@@ -12,7 +12,14 @@ import java.time.format.ResolverStyle
  */
 const val STATEMENT_ID = "rv:"
 
-data class StatementRow(val id: String, val date: LocalDate, val amount: Long, val concept: String)
+data class StatementRow(
+    val id: String,
+    val date: LocalDate,
+    val amount: Long,
+    val concept: String,
+    /** Saldo de la cuenta tras el apunte. */
+    val balance: Long? = null,
+)
 
 data class Statement(
     val rows: List<StatementRow>,
@@ -95,7 +102,8 @@ fun statementFrom(records: List<List<String>>): Statement {
             val concept = c.concept.map(::get).filter { it.isNotEmpty() }.distinct().joinToString(" · ")
             val key = "$date|$amount|${plain(concept)}|${if (c.balance >= 0) get(c.balance) else ""}"
             val n = seen.merge(key, 1, Int::plus)
-            rows.add(StatementRow("$STATEMENT_ID$key|$n", date, amount, concept))
+            val balance = if (c.balance >= 0) signedCents(get(c.balance)) else null
+            rows.add(StatementRow("$STATEMENT_ID$key|$n", date, amount, concept, balance))
         }
         val holder = records.take(at).firstOrNull { plain(it.firstOrNull().orEmpty()) == "nombre" }?.getOrNull(1)
         return Statement(rows, unreadable, holder.orEmpty().trim())
@@ -185,4 +193,27 @@ fun Data.proposeImport(
             else -> Proposal(movement, true)
         }
     }
+}
+
+data class Opening(val account: Long, val brokerCash: Long, val invested: Long) {
+    val total: Long get() = account + brokerCash + invested
+}
+
+/**
+ * Dinero que había la víspera de `start`: saldo de la cuenta, efectivo en Trade Republic
+ * e inversiones a coste. Null si algún fichero no cubre esa fecha.
+ * El CSV de Trade Republic tiene que empezar en la apertura de la cuenta.
+ */
+fun openingAt(start: LocalDate, rows: List<StatementRow>, broker: BankFile): Opening? {
+    val eve = start.minusDays(1)
+    if (rows.isEmpty() || broker.unreadable.isNotEmpty()) return null
+    if (rows.maxOf { it.date } < eve || (broker.to ?: return null) < eve) return null
+    // Los bancos suelen listar lo más reciente primero.
+    val chronological = if (rows.first().date > rows.last().date) rows.asReversed() else rows
+    val account = chronological.sortedBy { it.date }.lastOrNull { it.date < start }?.balance ?: return null
+    return Opening(
+        account = account,
+        brokerCash = broker.cash.filter { it.date < start }.sumOf { it.amount },
+        invested = Data(trades = broker.trades.filter { it.date < start }).portfolio().invested,
+    )
 }

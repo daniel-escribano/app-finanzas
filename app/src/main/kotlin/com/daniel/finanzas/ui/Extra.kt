@@ -66,9 +66,24 @@ fun ImportScreen(vm: MainViewModel) {
             val count = list.count { it.include }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton({ vm.proposals = null }) { Text("Cancelar") }
-                Button({ vm.importProposals() }, enabled = count > 0) { Text("Importar $count") }
+                val applies = vm.useOpening && vm.opening() != null
+                Button({ vm.importProposals() }, enabled = count > 0 || applies) { Text("Importar $count") }
             }
             if (list.isEmpty()) Text("No hay movimientos nuevos en este fichero.")
+            val opening = vm.opening()
+            if (opening != null) Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(vm.useOpening, { vm.useOpening = it })
+                    Column {
+                        Line("Usar como saldo inicial", formatCents(opening.total), bold = true)
+                        Text(
+                            "Cuenta ${formatCents(opening.account)} + Trade Republic ${formatCents(opening.brokerCash)}" +
+                                " + invertido ${formatCents(opening.invested)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            } else Text("Para calcular el saldo inicial, carga antes el CSV completo de Trade Republic.")
             if (vm.statementErrors.isNotEmpty()) Text(
                 "Líneas ilegibles: ${vm.statementErrors.take(20).joinToString()} (${vm.statementErrors.size})",
                 color = MaterialTheme.colorScheme.error,

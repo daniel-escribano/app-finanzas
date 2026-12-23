@@ -36,6 +36,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var proposals by mutableStateOf<List<Proposal>?>(null)
+    var statementRows by mutableStateOf<List<StatementRow>>(emptyList())
+        private set
+    var useOpening by mutableStateOf(true)
+
+    /** Se recalcula según las nóminas marcadas, que fijan cuándo empieza el plan. */
+    fun opening(): Opening? {
+        val broker = bank ?: return null
+        val chosen = proposals.orEmpty().filter { it.include }.map { it.movement }
+        val start = data.copy(movements = data.movements + chosen).startOf(data.config.start)
+        return openingAt(start, statementRows, broker)
+    }
     var statementErrors by mutableStateOf<List<Int>>(emptyList())
         private set
 
@@ -49,6 +60,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 parseStatement(text)
             }
             statementErrors = file.unreadable
+            statementRows = file.rows
+            useOpening = true
             proposals = data.proposeImport(file.rows, bank?.rows.orEmpty(), file.holder)
         } catch (e: Exception) {
             toast(e.message ?: "No se pudo leer el fichero")
@@ -57,7 +70,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importProposals() {
         val chosen = proposals.orEmpty().filter { it.include }.map { it.movement }
-        update(data.copy(movements = data.movements + chosen))
+        val total = if (useOpening) opening()?.total else null
+        val config = if (total == null) data.config else data.config.copy(initialBalance = total)
+        update(data.copy(config = config, movements = data.movements + chosen))
         proposals = null
         toast("${chosen.size} movimientos importados")
     }

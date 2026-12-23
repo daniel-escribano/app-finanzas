@@ -22,7 +22,7 @@ Desde Gastos se abre el CSV de "Exportar transacciones". Se comparan cargos de t
 ## Ampliación
 - El ciclo empieza el día en que entra la nómina (ventana −10/+7 sobre el día habitual).
 - Inversiones: compras, ventas, dividendos e intereses del CSV de Trade Republic, a coste (sin cotizaciones). Forman parte del saldo.
-- Extracto de Ruralvia (XLSX o CSV): importa gastos e ingresos con vista previa; desmarca traspasos propios y lo ya apuntado.
+- Extracto de Ruralvia (XLSX o CSV): importa gastos e ingresos con vista previa; desmarca traspasos propios y lo ya apuntado. Con los dos ficheros calcula el saldo inicial: cuenta + efectivo en Trade Republic + invertido, la víspera del primer ciclo.
 
 ## Pantallas
 Inicio, Movimientos, Desglose, Anual, Viajes, Ajustes (cifras, categorías, exportar/importar).
